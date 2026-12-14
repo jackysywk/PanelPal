@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <!-- cat-ear accent on a small status panel -->
+  <path d="M7.5 10 V4.5 L13 10 Z" fill="#247bbf"/>
+  <path d="M28.5 10 V4.5 L23 10 Z" fill="#247bbf"/>
+  <rect x="6" y="10" width="24" height="20" rx="3" stroke="#247bbf" stroke-width="2"/>
+  <path d="M11 17 H20" stroke="#247bbf" stroke-width="2" stroke-linecap="round"/>
+  <path d="M11 22 H16" stroke="#247bbf" stroke-width="2" stroke-linecap="round"/>
+</svg>

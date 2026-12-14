@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "ESP32 status panel",
+    "description": "Mirrors live session activity to an ESP32-S3-BOX-3 over USB serial and turns its APPROVE / DENY taps into real DSH approval decisions. Pushes protocol-v2 state frames (@D1) every second and whenever the state changes; reads @H1 device events. The serial link is optional: without serialport the plugin stays loaded and approvals go to the desktop GUI.",
+    "detail": "docs/DETAIL.md"
+  }
+}

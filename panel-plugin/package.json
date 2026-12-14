@@ -1,0 +1,39 @@
+{
+  "name": "dsh-panel-esp32",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Drives an ESP32-S3-BOX-3 status panel over USB serial from DSH session activity and sends panel button taps back as real approval decisions.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "state.js",
+    "debug.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "dependencies": {
+    "@serialport/bindings-cpp": "^12.0.1",
+    "serialport": "^12.0.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

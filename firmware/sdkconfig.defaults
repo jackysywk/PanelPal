@@ -1,0 +1,25 @@
+# ---- target / flash (verified: 16 MB Boya flash, DIO @ 80 MHz) ----
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+# ---- PSRAM: 8 MB octal @ 80 MHz ----
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+
+# ---- console ----
+# Deliberately NONE: we own the USB-Serial/JTAG peripheral instead of letting
+# the console driver eat our protocol bytes. All logging goes through our own
+# "@L1|" prefixed lines on the same port.
+CONFIG_ESP_CONSOLE_NONE=y
+
+# ---- misc ----
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# The ES8311 driver still uses the (deprecated) legacy I2C master API.
+# Silence the deprecation #pragma message, which otherwise becomes an error.
+CONFIG_I2C_SUPPRESS_DEPRECATE_WARN=y

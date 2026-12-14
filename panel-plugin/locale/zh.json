@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "ESP32 狀態面板",
+    "description": "透過 USB 序列埠把即時工作階段活動推送到 ESP32-S3-BOX-3，並把面板上的 APPROVE / DENY 點按回傳為真實的 DSH 審批決定。每秒推送一幀 protocol v2 狀態（@D1），狀態變化時立即推送，並讀取 @H1 裝置事件。序列埠鏈路是可選的：serialport 不可用時外掛仍保持載入，審批交由桌面 GUI 處理。"
+  }
+}

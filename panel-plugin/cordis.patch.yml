@@ -1,0 +1,5 @@
+# Bundle layer for dsh-panel-esp32: one Host row, no Client half.
+- insert:
+    - id: dsh-panel-esp32
+      name: 'dsh-panel-esp32'
+      config: {}

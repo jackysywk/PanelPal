@@ -1,0 +1,6 @@
+# Matches the partition layout the board shipped with (ESP-IDF 5.3.2):
+# 16 MB flash, single 4 MB factory app.
+# Name,     Type, SubType, Offset,   Size,     Flags
+nvs,        data, nvs,     0x9000,   0x6000,
+phy_init,   data, phy,     0xf000,   0x1000,
+factory,    app,  factory, 0x10000,  0x400000,

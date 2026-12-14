@@ -1,0 +1,27 @@
+# Python (tools/, bridge/)
+.venv/
+.uvcache/
+.tmp/
+.pipcache/
+__pycache__/
+*.pyc
+
+# PlatformIO / ESP-IDF build tree
+.pio-core/
+firmware/.pio/
+
+# Node / DSH plugin deps (installed per machine)
+node_modules/
+.pnpm-store/
+pnpm-debug.log*
+
+# Runtime traces and scratch state (machine-local)
+logs/
+.panel-node.log
+.panel-node.log.*
+.bridge-pause
+
+# Toolchain binary and factory flash dump: not redistributed
+tools/uv/
+tools/uv.zip
+backup/*.bin
