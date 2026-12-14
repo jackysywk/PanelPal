@@ -1,220 +1,379 @@
-# ESP32-S3-BOX-3 → DSH 狀態面板
+<p align="center">
+  <img src="docs/design/c-poster.png" width="320" alt="PanelPal approval screen">
+</p>
 
-用一部閒置嘅 ESP32-S3-BOX-3，做 DeepSeek Harness（DSH）嘅**實體狀態燈**。
-解決嘅問題：用 KVM 切走 HDMI 之後，唔知 agent 做完未、抑或卡住等你批准。
+<h1 align="center">PanelPal</h1>
 
-USB 直連（冇 WiFi、冇 IP、冇要開嘅伺服器）：
-**PC 推狀態 → 序列埠 → 板仔出聲／出畫面**。
+<p align="center">
+  <b>把一块 ESP32-S3-BOX-3 变成 DeepSeek Harness 的实体状态面板</b><br>
+  显示 AI 正在做什么 · 在板子上批准操作 · 预览 AI 提问 · 纯 USB 直连
+</p>
 
-```
-┌─ Windows ────────────────────────────────┐
-│ DeepSeek Harness                         │
-│   └ ~/.dsh/sessions/**.jsonl.zstd        │
-│            │ 增量解壓 + 事件狀態機        │
-│       [bridge] Python 常駐                │
-│            │ USB CDC (COM6)              │
-└────────────┼─────────────────────────────┘
-             ▼
-   ┌─ ESP32-S3-BOX-3 ─────────────┐
-   │ 狀態機 → 喇叭提示音 + 螢幕    │
-   │ 掣：靜音 / 確認              │
-   └──────────────────────────────┘
-```
+<p align="center">
+  <img src="https://img.shields.io/badge/ESP32--S3-BOX--3-E7352C?style=flat-square&logo=espressif&logoColor=white" alt="ESP32-S3-BOX-3">
+  <img src="https://img.shields.io/badge/ESP--IDF-6.x-4B32C3?style=flat-square" alt="ESP-IDF">
+  <img src="https://img.shields.io/badge/PlatformIO-6.x-F6822B?style=flat-square" alt="PlatformIO">
+  <img src="https://img.shields.io/badge/DSH-%E2%89%A50.3.0--rc.1-6E40C9?style=flat-square" alt="DSH">
+  <img src="https://img.shields.io/badge/font-Noto%20Sans%20TC%20%C2%B7%20OFL-8957E5?style=flat-square" alt="CJK font">
+  <img src="https://img.shields.io/badge/license-MIT-2EA44F?style=flat-square" alt="MIT">
+</p>
 
-## 你會得到咩
+<p align="center">
+  <a href="#zh-cn">简体中文</a> · <a href="#english">English</a> · <a href="docs/protocol.md">协议</a> · <a href="docs/hardware-notes.md">硬件笔记</a>
+</p>
 
-| 情況 | 板仔反應 |
+---
+
+<a id="zh-cn"></a>
+
+## 简体中文
+
+### 这是什么
+
+用一块闲置的 **ESP32-S3-BOX-3**，给 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）做一个桌上的实体状态灯。
+你切走 HDMI、去看别的东西时，一眼就知道 agent 是在干活、在等你批准，还是已经做完。
+
+USB 直连：**没有 WiFi、没有 IP、没有要开的服务器**。
+PC 推状态到串口 → 板子出画面、出声音；板子上的按键按下去，就是真正的批准或拒绝。
+
+<p align="center">
+  <img src="docs/design/layouts.png" width="520" alt="PanelPal 全部画面">
+  <br>
+  <sub>设计基准：<code>tools/design_mock.py</code> 生成的 1:1 画面（<code>docs/design/</code>）</sub>
+</p>
+
+### 为什么做
+
+- 用 KVM 把显示器切走后，agent 做完没有、是不是卡在批准，全看不见。
+- 远程/多任务时，不想一直开着一个终端窗口盯日志。
+- 想要一个**不用看屏幕也知道状态**的提示：声音 + 颜色 + 一句人话。
+
+### 能看见什么
+
+| 状态 | 屏幕 | 声音 | 板子上可以做什么 |
+|---|---|---|---|
+| **IDLE** | 灰底 IDLE | — | MUTE |
+| **WORKING** | 蓝底 + 计时器 + 当前工具名/次数 | — | MUTE |
+| **APPROVAL** | 橙底 + 待批准的命令预览 | 三声短哔 | **ALLOW / DENY** / MUTE |
+| **QUESTION** | 紫底 + AI 问题全文（中文），可翻页 | 两声 blip | 点文字翻页 / MUTE（答案回 PC 选） |
+| **DONE** | 绿底 + 用时/工具数 | 「叮咚」 | OK / MUTE |
+| **ERROR** | 红底 + 错误信息 | 低音两声 | MUTE |
+| **NO LINK** | 灰底 NO LINK | — | — |
+
+<p align="center">
+  <img src="docs/design/a-question.png" width="240" alt="AI 提问预览"> &nbsp;
+  <img src="docs/design/a-approval-ask.png" width="240" alt="批准预览"> &nbsp;
+  <img src="docs/design/b-sessions.png" width="240" alt="多 session 总览">
+  <br>
+  <sub>AI 提问 · 批准 · 4 个 session 总览</sub>
+</p>
+
+<details>
+<summary><b>Barry：面板的吉祥物</b>（点开看六种心情）</summary>
+<p align="center">
+  <img src="docs/design/barry-moods.png" width="420" alt="Barry 的六种表情">
+</p>
+<p align="center"><sub>沙色小狗 Barry —— 它的表情就是 agent 的状态。面板第一页永远留给它。</sub></p>
+</details>
+
+### 硬件与连接
+
+| | |
 |---|---|
-| agent 思考中 | 藍色 WORKING + 計時器 |
-| agent 跑工具 | 顯示工具名（`pwsh`、`read`…）+ 次數 |
-| **等你批准** | 橙色 APPROVAL + **三短嗶** |
-| **AI 問你嘢**（`ask_user_question`） | 紫色 QUESTION + **兩下 blip**，面板摺行顯示問題、選項（中文 OK），答案喺桌面揀 |
-| **做完** | 綠色 DONE + **「叮咚」** |
-| 出錯 | 紅色 ERROR + 低音兩下 |
-| USB 斷開 | 灰色 NO LINK |
+| 主控 | ESP32-S3，16 MB Flash / 8 MB octal PSRAM @ 80 MHz |
+| 屏幕 | 2.4" 320×240 SPI LCD（ILI9341） |
+| 触摸 | GT911（I²C） |
+| 声音 | ES8311 codec + 扬声器 |
+| 连接 | USB-C 原生 USB-Serial/JTAG（`VID_303A&PID_1001`，115200） |
+| 实体键 | GPIO1 = MUTE；GPIO0 = 确认（清掉 DONE） |
 
-唔使望住螢幕都知發生咩事 —— 出聲設計係重點。
+```
+DeepSeek Harness                          ESP32-S3-BOX-3
+  ├─ session 事件 ──► panel-plugin ──┐
+  ├─ approval 请求 ─────────────────┤   USB CDC 115200        状态机
+  └─ ask_user_question 提问 ────────┘  ── @D1 JSON 行 ──►  画面 + 声音 + 触摸
+                                                              │
+                                          按键/触摸 ◄─────────┘  = 真批准 / 静音 / 翻页
+```
 
-## 里程碑
+- **批准**：plugin 以 waterfall 方式拦截 `approval/request`；桌面 GUI 有 2 秒优先权，
+  板子上按 ALLOW / DENY 就等于在 GUI 回答。
+- **提问**：`ask_user_question` 期间板子只做**只读预览**，答案仍在 PC 的问题卡里选 ——
+  板子不会替你回答。
 
-| | 內容 | 狀態 |
+### 里程碑
+
+| | 内容 | 状态 |
 |---|---|---|
-| M0 | 工具鏈、USB 協定、原廠 firmware 已備份 | ✅ |
-| M1 | 喇叭提示音 + 掣 | ✅ |
-| M2 | ILI9341 螢幕介面（狀態字／計時／工具數） | ✅ |
-| M3 | GT911 觸控 + 校正（點右上角靜音、點其他地方確認） | ✅ |
-| M4 | 多 session 總覽、approval 操作、吉祥物、開機自動啟動 | ✅（一般中文摘要未做） |
-| M5 | AI 問問題時面板預覽題目／選項（16x16 中文點陣字型，答案仍喺桌面） | ✅ |
+| M0 | 工具链、USB 协议、原厂固件已备份 | ✅ |
+| M1 | 扬声器提示音 + 按键 | ✅ |
+| M2 | ILI9341 屏幕 UI（状态字 / 计时 / 工具计数） | ✅ |
+| M3 | GT911 触摸 + 校正（点右上角静音，点其他地方确认） | ✅ |
+| M4 | 多 session 总览、板上批准、Barry、随 DSH 自动启动 | ✅ |
+| M5 | AI 提问预览：16×16 中文点阵字体、翻页、紫色 QUESTION | ✅ |
 
-實測（2026-12-14 11:37）：固件 309 KB（Flash 7.4%、RAM 6.0%），
-`esptool` 寫入 `0x00010000` 並校驗通過；bridge 推送狀態後裝置心跳回報
-`WORKING` → `ERROR` → `IDLE`，螢幕與提示音同步。
+### 快速开始
 
-### M4：吉祥物 + 多 session + 真正批准
-
-- 吉祥物 **Barry**：沙色狗、左耳低右耳高、橙頸圈，六種表情對應六個狀態。
-- **兩頁 UI**：`home` 一次過睇 4 個 session；點一行入 `detail` 睇詳情 + 大掣。
-  只有一個 session 時直接入 detail。
-- **批准可以喺板上面做**：`approval/request` 由 plugin 以 waterfall 攔截，
-  板仔撳 ALLOW／DENY 就等於喺 GUI 答。GUI 有 2 秒優先權，唔會搶走桌面嘅提示。
-- **開機自動啟動**：plugin 住喺 DSH 入面，DSH 一開就推狀態，唔使再手動開 bridge。
-
-### M5：AI 問問題時，面板唔再靜英英
-
-AI 用 `ask_user_question` 問你嘢嗰陣，回合會停低等人答。之前面板只當佢係一個
-普通 tool call（WORKING + 截斷嘅 `ask_user_questio`），完全睇唔出佢等緊你。
-而家：
-
-- `question` 狀態（紫色）＋兩下 blip，`q`/`qi` 欄位帶住問題同所屬 session row；
-- 面板用**內建 16x16 中文點陣字型**顯示問題、header 同選項 label（可以撳文字翻頁）；
-- 答案照舊喺桌面嘅問題卡度揀 —— 面板只做預覽／提示，唔會代你答。
-- 字型由 `tools/gen_cjk_font.py` 從 Noto Sans TC 產生（SIL OFL 1.1），
-  已經 checked in，正常 build 唔使再跑。
-
-### 三個實測坑（詳細見 [docs/hardware-notes.md](docs/hardware-notes.md)）
-
-| 坑 | 真相 | 現況 |
-|---|---|---|
-| 螢幕 180° 倒轉、改極只轉半個方向 | 呢塊 panel 唔可靠咁反應 MADCTL y-mirror | 方向改軟件翻 framebuffer，`PANEL_DEFAULT_ORIENT = 2` |
-| 顏色似「頻道輪轉」（紅變藍、綠變紅） | `esp_lcd` SPI DMA 記憶體小端 byte，但 ILI9341 要高 byte 先 | `ui.c` 的 `RGB565()` 加 `__builtin_bswap16()`，已全對 |
-| 觸控座標亂飛、永遠跳右上角 | 報告結構位移一個 byte + GT911 係 portrait 要 swap 軸 | 由 `0x814E` 連讀 8 bytes；仿射已燒入 `PANEL_TOUCH_*`（驗證誤差 11.8 px） |
-
-重做校正（換機／換 panel 時）：
+需要：一块 ESP32-S3-BOX-3、USB 线、[DSH](https://github.com/deepseek-ai) ≥ 0.3.0-rc.1（本机实测）、Windows（工具脚本以 PowerShell 为主）。
 
 ```powershell
-C:\Users\jacky\anaconda3\python.exe tools\orient-scan.py   # 方向：四選一
-C:\Users\jacky\anaconda3\python.exe tools\touch-cal.py     # 觸控：5 點校正 + 驗證
-C:\Users\jacky\anaconda3\python.exe tools\color-wizard.py  # 顏色：逐色問答
-```
-## 目錄
-
-```
-panel-plugin/    DSH Host plugin：讀 session 事件 → 推序列埠；板仔嘅掣 → 真批准
-bridge/          PC 側（Python）：讀 session log → 推序列埠
-firmware/        ESP32 側（PlatformIO + ESP-IDF）：收協定 → 出聲／出畫面
-  components/    由 espressif/esp-bsp 引入嘅驅動（es8311、ili9341）
-tools/           安裝、燒錄、還原、字型產生、UI 預覽
-docs/design/     1:1 UI mock（tools/design_mock.py 出圖，係 UI 嘅設計基準）
-backup/          原廠 hiit_box3 16 MB flash 映像（保命用）
-docs/protocol.md PC ⇄ 裝置 協定規格
-docs/hardware-notes.md 硬件實測筆記：方向、顏色 byte 序、觸控校正（改嘢前先睇）
+git clone https://github.com/<you>/panelpal.git
+cd panelpal
 ```
 
-> `panel-plugin/` 係**主要**通路（DSH 一開就自動跑）。`bridge/` 係舊嘅純 Python
-> 版本，只保留做除錯同無 plugin 時嘅後備。
-
-## 日常使用
+**1）烧固件**
 
 ```powershell
-# 0) 一次性：安裝 plugin（之後 DSH 啟動就會自己行）
-#    Plugins > Add plugin > 揀 panel-plugin\ 資料夾；
-#    或者由 agent 用 plugin_manager install_bundle 安裝。
-#    若 serialport 載入失敗，喺 panel-plugin\ 內跑：
-#    node <pnpm.mjs> install --node-linker=hoisted
+# 第一次：装 PlatformIO（或用 docs/install.md 里的 uv 流程）
+pip install platformio
 
-# 1) 改完韌體要燒錄
-tools\flash.cmd
+# 改 firmware/platformio.ini：
+#   build_dir = D:/esp32/build  → 项目路径含中文时保留（ASCII 目录），否则可删掉
+#   upload_port = COM6          → 改成你的 COM，或删掉让 PlatformIO 自动检测
 
-# 2) 睇 UI 設計（出 1:1 PNG，唔使部板）
-python tools\design_mock.py
-
-# 3) 跑 plugin 嘅離線測試（唔使部板、唔佔 COM6，plugin 照跑都得）
-tools\test-panel.cmd
-
-# 4) 板仔有咩唔對路：睇 plugin 嘅 trace 摘要
-python tools\check-trace.py
-
-# 5) 想試某個畫面（會佔住 COM6，plugin 要暫停）
-tools\pause-bridge.cmd 或 建立 .bridge-pause 檔案
-.venv\Scripts\python.exe tools\ui-demo.py --scene approval
-.venv\Scripts\python.exe tools\ui-demo.py --scene question   # AI 問問題嘅畫面
+cd firmware
+pio run -t upload
 ```
 
-- 燒錄前 `flash.cmd` 會先建立 `.bridge-pause`，plugin 見到就放開 COM6，燒完自動重連。
-- 螢幕掣：左下 **BACK**、右下 **MUTE**；批准時變 **ALLOW / DENY / MUTE**。
-- 實體掣：**GPIO1（MUTE）** 靜音開關、**GPIO0（CONFIG）** 確認清走 DONE。
-- 換字型／加中文字：`python tools/gen_cjk_font.py`（要 Noto Sans TC；輸出
-  `firmware/src/font_cjk.h` 已經 checked in）。
-- 觸控靶一律 ≥48 px 高、放喺**下半部** —— 詳見 docs/hardware-notes.md §9。
-- **`.panel-node.log`**（專案根目錄）係 plugin 嘅 bring-up trace：每一幀裝置事件、
-  每一次批准狀態轉換、每次開／關埠都有一行。滿 256 KB 會輪替成 `.panel-node.log.1`
-  （唔會就咁清走，上一段仲睇得返）。板仔有咩唔對路，第一個睇呢個檔；
-  `python tools\check-trace.py` 會幫你摘要同一句講出可疑地方。
+> 实测：Flash 1,010,325 B（24.1% / 4 MB），RAM 27,868 B（8.5%）。
+> 换一块板子要重做方向/颜色/触控校正，见 `docs/hardware-notes.md`。
 
-## 搬去另一台機（clone 之後）
+**2）挂 plugin**
 
-Repo 只帶**源碼**；以下唔會入 git（見 `.gitignore`）：`node_modules/`、`.venv/`、
-PlatformIO 工具鏈、`backup/*.bin`（16 MB 原廠映像）、`tools/uv/`、`.panel-node.log*`。
+DSH 里 `Plugins > Add plugin` → 选仓库里的 `panel-plugin/` 文件夹。
+DSH 会把插件登记到你本机 profile 的 `link:` 绝对路径，**移动仓库后要重新添加一次**。
 
-新機要過三關：
-
-1. **掛 plugin**（DSH 要 ≥ 0.3.0-rc.1，同 `panel-plugin/package.json` 嘅 `engines.dsh`）
-   - `Plugins > Add plugin` → 揀 clone 出嚟嘅 `panel-plugin\` 資料夾。
-   - plugin bundle 喺 repo 嘅 subfolder，所以**要 clone 完再揀資料夾**，唔可以直接填 git URL。
-   - 正常 Add plugin 會自己裝 `serialport`；如果日誌話載入失敗，喺 `panel-plugin\` 內
-     用 DSH 內置 pnpm 重裝（路徑跟返你部機）：
-
-     ```powershell
-     node "<DSH 安裝目錄>\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs" install --node-linker=hoisted
-     ```
-
-2. **燒固件**（新機第一次）
-   - 裝 PlatformIO + ESP-IDF：`docs/install.md` 有重建步驟。如果新機路徑全 ASCII，
-     可以簡化做普通 `pio run`（唔使 `D:\esp32` 嗰啲 workaround）。
-   - 改 `firmware/platformio.ini` 兩行：
-     - `build_dir = D:/esp32/build` → 刪走（用預設 `.pio/build`）或改做新機路徑；
-     - `upload_port = COM6` → 改做新機嘅 COM，或刪走等 PlatformIO 自動偵測。
-   - 跑 `tools\flash.cmd`，或者喺 `firmware\` 內 `pio run -t upload`。
-   - 如果係**另一塊** BOX-3（唔係本機嗰塊），方向／顏色／觸控都要重校：
-     `tools\orient-scan.py`、`tools\color-wizard.py`、`tools\touch-cal.py`，
-     再將結果寫返 `PANEL_DEFAULT_ORIENT` 同 `PANEL_TOUCH_*`（詳見 docs/hardware-notes.md）。
-
-3. **接返 DSH**：plugin 會自己搵 `VID_303A&PID_1001` 開埠；DSH 開住、板仔插 USB，
-   心跳出 `WORKING` 就通。唔通就睇 `.panel-node.log` 同 `python tools\check-trace.py`。
-
-## 上 GitHub
+如果日志说 `serialport` 载入失败，在 `panel-plugin/` 里用 DSH 自带的 pnpm 重装：
 
 ```powershell
-# 本機已 git init + 第一次 commit；只差 remote
-git remote add origin https://github.com/<你>/esp32-dsh-panel.git
-git push -u origin main
+node "<DSH 安装目录>\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs" install --node-linker=hoisted
 ```
 
-- DSH profile 嘅插件登記係 `link:` 到你本機嘅絕對路徑（`~/.dsh/profiles/desktop/package.json`），
-  **唔會**跟 repo 走；新機用 Plugins > Add plugin 重新登記一次就得。
-- 授權：plugin MIT；`firmware/components/` 係 Espressif 嘅 Apache-2.0（保留 SPDX 頭）；
-  中文點陣字型來自 Noto Sans TC，SIL OFL 1.1（聲明喺 `firmware/src/font_cjk.h` 頂）。
+**3）插上 USB，打开 DSH**
 
-## 還原原廠 firmware
+plugin 会自动找 `VID_303A&PID_1001` 开串口；面板心跳出现 `WORKING` 就通了。
+不通就看 `.panel-node.log`，或者跑 `python tools\check-trace.py`。
+
+### 日常使用
 
 ```powershell
-tools\restore-flash.cmd
+tools\flash.cmd                  # 建置 + 烧录（会先暂停 plugin，释放 COM）
+tools\test-panel.cmd             # 插件离线测试（不占 COM，板子可以继续跑）
+python tools\design_mock.py      # 生成 1:1 UI 预览 PNG（不用板子）
+.venv\Scripts\python.exe tools\ui-demo.py --scene question   # 在真板上试某个画面
+python tools\check-trace.py      # 摘要 .panel-node.log，一句话说出可疑点
+python tools\gen_cjk_font.py     # 重新生成中文点阵字体（需要 Noto Sans TC）
 ```
 
-會把 `backup/hiit_box3-16MB.bin` 原封不動寫回（SHA256 記錄在 `backup/SHA256SUMS.txt`）。
+- 屏幕按键：左下 **BACK**、右下 **MUTE**；批准时变成 **ALLOW / DENY / MUTE**。
+- 想自己试某个画面：先建 `.bridge-pause` 让 plugin 放开串口，跑完删掉。
+- 问句超过 4 行可以点文字区翻页（右下角有 `n/m` 提示）。
 
-## 疑難排解
+### 项目结构
 
-| 症狀 | 原因 / 處理 |
+```
+panel-plugin/   DSH Host 插件（主通路：事件 → 串口；板子按键 → 真批准）
+firmware/       ESP32 固件（ESP-IDF + PlatformIO，含 16×16 中文点阵）
+  components/   esp-bsp 的 es8311 / esp_lcd_ili9341 驱动
+bridge/         旧版纯 Python 桥（仅调试或没装 plugin 时备用）
+tools/          烧录、校准、UI 预览、字体生成、trace 检查
+docs/           protocol.md、install.md、hardware-notes.md、design/（设计基准 PNG）
+backup/         本机原厂 16 MB flash 镜像（不入库，仅本机保命用）
+```
+
+### 协议速查
+
+PC → 板子：一行一个 JSON，前缀 `@D1|`，例如
+
+```text
+@D1|{"v":2,"st":"question","s0":"ESP-32","qi":0,"q":"市场范围：你想分析今天的哪只股票？","f":0,"aid":0}
+```
+
+板子 → PC：同样的 JSON 行（心跳、触摸 `tap`、按键动作 `act`）。
+完整字段与状态机见 [`docs/protocol.md`](docs/protocol.md)。
+
+### 疑难排解
+
+| 症状 | 处理 |
 |---|---|
-| 板仔完全冇反應、COM 埠消失 | 可能被推入 download 模式：拔插 USB。或 KVM 連 USB 一齊切走 —— 請把 USB 插去**唔經 KVM** 嘅埠 |
-| bridge 說 `no ESP32-S3 USB serial device found` | 部機冇接／驅動未上。用 `pnputil /enum-devices /connected /class Ports` 確認有 `VID_303A&PID_1001` |
-| 燒錄失敗 `port busy` | 有另一個程式（Arduino IDE / 序列埠監視器）佔住 COM6 |
-| 畫面 180° 倒轉／左右反 | 用 `tools\orient-scan.py` 搵方向，再改 `PANEL_DEFAULT_ORIENT`（本機 = `2`） |
-| 顏色似「頻道輪轉」（紅變藍、綠變紅） | Pixel 高低 byte 掉轉：確認 `ui.c` 嘅 `RGB565()` 有 `__builtin_bswap16()` |
-| 觸控位置偏／軸對調 | 跑 `tools\touch-cal.py` 重新量，把係數寫入 `PANEL_TOUCH_*` |
-| 觸控完全冇反應 | `tools\touch-diag.py` 睇 GT911 有冇應答（正常係 `id=39313100`、`addr=5D`） |
-| 中文顯示成 `?` | 畫面只做 ASCII／內建 8x16 字型；中文摘要要 CJK 子集字型（未做，見 M4 餘項） |
+| 板子完全没反应 / COM 消失 | 拔插 USB；别把 USB 插在 KVM 上 |
+| 烧录报 `port busy` | 关掉其它串口程序（Arduino IDE / 串口监视器） |
+| 中文显示成 `?` | 旧固件没有中文点阵；本仓库固件内置 16×16 CJK 字体 |
+| 画面倒转 / 颜色错 / 触控飘 | 跑 `tools/orient-scan.py`、`color-wizard.py`、`touch-cal.py`，把系数写回固件 |
+| plugin 连不上 | 看 `.panel-node.log`；确认 DSH ≥ 0.3.0-rc.1，`serialport` 已装好 |
 
-### 環境備註（重要）
+### 致谢与许可
 
-呢部機嘅 **`pip` 喺 DSH sandbox 內會卡死**（下載時 stall），但 `urllib` 正常。
-因此本專案用 **`uv`** 管理所有 Python 依賴，並用 `tools/` 內嘅腳本繞過 pip：
+- 代码：**MIT**（见 `panel-plugin/package.json`；建议在 GitHub 上补一个 `LICENSE` 文件）。
+- `firmware/components/`：来自 Espressif esp-bsp，**Apache-2.0**（保留 SPDX 头）。
+- 中文点阵字体：由 [Noto Sans TC](https://fonts.google.com/noto/specimen/Noto+Sans+TC) 生成，
+  **SIL OFL 1.1**（声明在 `firmware/src/font_cjk.h` 顶部）。
+- 原厂 flash 镜像 `backup/hiit_box3-16MB.bin` 不入库（与本项目无关，且体积大）。
 
-- `tools/uv/uv.exe` —— 獨立 binary，唔靠 pip
-- PlatformIO 個 IDF venv 用 uv 預先餵滿，再寫 `pio-idf-venv.json` 令 PlatformIO 唔會再跑 pip
-- `framework-espidf` 套件若下載卡住，由快取 tarball 手動解壓到 `.pio-core/packages/`
+> Barry 是第一页永远的主角。
 
-另外呢個資料夾喺 OneDrive 內。**目前 OneDrive 冇運行**（所以冇問題）；
-如果你開返同步，請先排除 `.pio-core/`、`.uvcache/`、`firmware/.pio/`（合共幾 GB），
-同埋 `panel-plugin/node_modules/`、`.pnpm-store/`（幾萬個細檔，同步會好慢）。
+---
+
+<a id="english"></a>
+
+## English
+
+### What it is
+
+**PanelPal** turns an idle **ESP32-S3-BOX-3** into a desk-side status panel for **DeepSeek Harness (DSH)**.
+When you switch your monitor away — or step away from the desk — one glance tells you whether the agent
+is working, waiting for your approval, or already done.
+
+Plain USB: **no WiFi, no IP, no daemon to babysit.**
+The host plugin pushes state over serial, the board shows a face and makes a sound, and its buttons
+send real approve/deny decisions back.
+
+<p align="center">
+  <img src="docs/design/layouts.png" width="520" alt="All PanelPal screens">
+</p>
+
+### Why
+
+- After KVM-switching the monitor away you cannot tell if the agent finished or is stuck waiting for approval.
+- You do not want a terminal window open just to watch logs.
+- You want status you can *hear and see at a glance*: sound, colour, one human-readable line.
+
+### What you get
+
+| State | Screen | Sound | Buttons on the device |
+|---|---|---|---|
+| **IDLE** | grey IDLE | — | MUTE |
+| **WORKING** | blue + elapsed time + current tool / call count | — | MUTE |
+| **APPROVAL** | amber + preview of the pending command | three short beeps | **ALLOW / DENY** / MUTE |
+| **QUESTION** | violet + the AI's question (CJK bitmap font), paged | two blips | tap the text to page / MUTE (answer on the PC) |
+| **DONE** | green + elapsed / tool count | a small chime | OK / MUTE |
+| **ERROR** | red + error text | two low beeps | MUTE |
+| **NO LINK** | grey NO LINK | — | — |
+
+<p align="center">
+  <img src="docs/design/a-question.png" width="240" alt="question preview"> &nbsp;
+  <img src="docs/design/a-approval-ask.png" width="240" alt="approval preview"> &nbsp;
+  <img src="docs/design/b-sessions.png" width="240" alt="session overview">
+</p>
+
+<details>
+<summary><b>Barry, the mascot</b></summary>
+<p align="center">
+  <img src="docs/design/barry-moods.png" width="420" alt="Barry's six moods">
+</p>
+<p align="center"><sub>A sand-coloured dog whose face is the agent's state. Page one always belongs to Barry.</sub></p>
+</details>
+
+### Hardware
+
+| | |
+|---|---|
+| MCU | ESP32-S3, 16 MB flash / 8 MB octal PSRAM @ 80 MHz |
+| Display | 2.4" 320×240 SPI LCD (ILI9341) |
+| Touch | GT911 (I²C) |
+| Audio | ES8311 codec + speaker |
+| Link | native USB-Serial/JTAG (`VID_303A&PID_1001`, 115200) |
+| Buttons | GPIO1 = mute; GPIO0 = acknowledge (clears DONE) |
+
+```
+DeepSeek Harness                          ESP32-S3-BOX-3
+  ├─ session events ──► panel-plugin ──┐
+  ├─ approval requests ────────────────┤   USB CDC 115200        state machine
+  └─ ask_user_question ────────────────┘  ── @D1 JSON lines ──► screens + sound + touch
+                                                               │
+                                          taps/buttons ◄───────┘  real approval / mute / paging
+```
+
+- **Approvals** are intercepted as a waterfall: the desktop GUI gets a 2-second head start, and an
+  ALLOW / DENY tap on the panel is the same decision as clicking the card.
+- **Questions** are a read-only preview — the panel never answers for you; the answer stays in the
+  desktop question card.
+
+### Milestones
+
+M0 toolchain + USB protocol + factory firmware backup · M1 sound + buttons · M2 LCD UI ·
+M3 touch + calibration · M4 multi-session overview, on-device approvals, mascot, autostart ·
+M5 AI question preview with a 16×16 CJK bitmap font.
+
+### Quick start
+
+You need an ESP32-S3-BOX-3, a USB cable, DSH ≥ 0.3.0-rc.1, and Windows (the helper scripts are PowerShell).
+
+```powershell
+git clone https://github.com/<you>/panelpal.git
+cd panelpal
+```
+
+**1) Flash the firmware**
+
+```powershell
+pip install platformio
+
+# edit firmware/platformio.ini:
+#   build_dir = D:/esp32/build  → keep it if your repo path contains non-ASCII characters
+#   upload_port = COM6          → set your port, or delete the line to auto-detect
+
+cd firmware
+pio run -t upload
+```
+
+> Measured: 1,010,325 B flash (24.1% of 4 MB), 27,868 B RAM (8.5%).
+> A different BOX-3 unit needs its own orientation / colour / touch calibration — see `docs/hardware-notes.md`.
+
+**2) Install the plugin**
+
+In DSH: `Plugins > Add plugin` → pick the `panel-plugin/` folder of this repo.
+DSH registers it as a `link:` to an absolute local path, so **re-add it after moving the repo**.
+
+If the log says `serialport` failed to load, reinstall with DSH's bundled pnpm inside `panel-plugin/`:
+
+```powershell
+node "<DSH install dir>\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs" install --node-linker=hoisted
+```
+
+**3) Plug in USB and open DSH**
+
+The plugin auto-detects `VID_303A&PID_1001`, opens the port, and the panel should start reporting
+`WORKING`. If it does not, check `.panel-node.log` or run `python tools\check-trace.py`.
+
+### Daily use
+
+```powershell
+tools\flash.cmd                  # build + flash (pauses the plugin and frees the port)
+tools\test-panel.cmd             # offline plugin tests (no serial port needed)
+python tools\design_mock.py      # render 1:1 UI previews without the board
+.venv\Scripts\python.exe tools\ui-demo.py --scene question   # try one screen on the real panel
+python tools\check-trace.py      # summarise .panel-node.log into one actionable hint
+python tools\gen_cjk_font.py     # regenerate the CJK bitmap font (needs Noto Sans TC)
+```
+
+### Layout
+
+```
+panel-plugin/   DSH host plugin — events → serial, taps → real approvals
+firmware/       ESP32 firmware (ESP-IDF + PlatformIO, CJK bitmap included)
+  components/   Espressif es8311 / esp_lcd_ili9341 drivers
+bridge/         legacy pure-Python bridge (debug / fallback only)
+tools/          flashing, calibration, UI previews, font generation, trace check
+docs/           protocol, install notes, hardware notes, design mocks (1:1 PNGs)
+backup/         this unit's factory 16 MB flash image (not committed)
+```
+
+### Protocol
+
+One JSON object per line, prefixed with `@D1|` in both directions:
+
+```text
+@D1|{"v":2,"st":"question","s0":"ESP-32","qi":0,"q":"Which stock should I analyse today?","f":0,"aid":0}
+```
+
+The board sends heartbeats, `tap` events and `act` decisions back.
+See [`docs/protocol.md`](docs/protocol.md) for the full field list and state machine.
+
+### Licence & credits
+
+- Code: **MIT** (declared in `panel-plugin/package.json`; a `LICENSE` file is a good next step).
+- `firmware/components/`: Espressif esp-bsp, **Apache-2.0** (SPDX headers retained).
+- CJK bitmap font: generated from **Noto Sans TC**, **SIL OFL 1.1**
+  (notice at the top of `firmware/src/font_cjk.h`).
+- The factory flash image under `backup/` is not redistributed.
