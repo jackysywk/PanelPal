@@ -96,8 +96,10 @@ DeepSeek Harness                          ESP32-S3-BOX-3
                                           按键/触摸 ◄─────────┘  = 真批准 / 静音 / 翻页
 ```
 
-- **批准**：plugin 以 waterfall 方式拦截 `approval/request`；桌面 GUI 有 2 秒优先权，
-  板子上按 ALLOW / DENY 就等于在 GUI 回答。
+- **批准**：plugin 以 waterfall 方式拦截 `approval/request`。插着板子时，面板先**独占**
+  决定权（`panelHoldMs`，默认 30 秒）：这段时间按 ALLOW / DENY 就是最终决定；不按就自动
+  交给桌面 GUI。这样两边不会同时出现批准卡，面板按了也不会留下过期的桌面提示；
+  没插板、拔线或队列满了，直接走桌面 GUI。
 - **提问**：`ask_user_question` 期间板子只做**只读预览**，答案仍在 PC 的问题卡里选 ——
   板子不会替你回答。
 
@@ -108,7 +110,7 @@ DeepSeek Harness                          ESP32-S3-BOX-3
 | M0 | 工具链、USB 协议、原厂固件已备份 | ✅ |
 | M1 | 扬声器提示音 + 按键 | ✅ |
 | M2 | ILI9341 屏幕 UI（状态字 / 计时 / 工具计数） | ✅ |
-| M3 | GT911 触摸 + 校正（点右上角静音，点其他地方确认） | ✅ |
+| M3 | GT911 触摸 + 校正（点按看详情、静音、确认） | ✅ |
 | M4 | 多 session 总览、板上批准、Barry、随 DSH 自动启动 | ✅ |
 | M5 | AI 提问预览：16×16 中文点阵字体、翻页、紫色 QUESTION | ✅ |
 
@@ -284,8 +286,10 @@ DeepSeek Harness                          ESP32-S3-BOX-3
                                           taps/buttons ◄───────┘  real approval / mute / paging
 ```
 
-- **Approvals** are intercepted as a waterfall: the desktop GUI gets a 2-second head start, and an
-  ALLOW / DENY tap on the panel is the same decision as clicking the card.
+- **Approvals** go through a waterfall. While the panel is connected it holds the decision first
+  (`panelHoldMs`, default 30 s): an ALLOW / DENY tap is final; if nothing is tapped it hands the
+  request to the desktop GUI. That way the two prompts never appear at once, and a panel tap cannot
+  leave a stale GUI card behind. No panel, unplugged, or a full queue → the GUI is asked immediately.
 - **Questions** are a read-only preview — the panel never answers for you; the answer stays in the
   desktop question card.
 

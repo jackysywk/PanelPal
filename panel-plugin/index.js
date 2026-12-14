@@ -5,8 +5,9 @@
  *   - out: `session/event` -> a compact protocol-v2 state line (`@D1|<json>`)
  *     on USB serial, sent immediately on change plus a 1 s heartbeat;
  *   - in:  `@H1|` device events -> real DSH decisions on the
- *     `approval/request` waterfall (panel APPROVE / DENY taps win only after
- *     the desktop GUI has had a 2 s grace period).
+ *     `approval/request` waterfall (the panel holds the request first —
+ *     `panelHoldMs`, default 30 s — and hands it to the desktop GUI when
+ *     nothing is tapped).
  *
  * The serial link is strictly optional. `serialport` is resolved lazily, and a
  * missing module or native binding is logged once and then ignored: the plugin
